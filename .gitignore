@@ -26,6 +26,7 @@ Thumbs.db
 
 # Deployment artifacts
 deploy/frontend/out/*
+deploy/private-o11/
 !deploy/frontend/out/.gitkeep
 
 # Database backup artifacts

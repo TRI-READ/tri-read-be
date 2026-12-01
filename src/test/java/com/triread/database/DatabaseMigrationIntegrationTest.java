@@ -35,6 +35,7 @@ class DatabaseMigrationIntegrationTest {
         assertThat(tableExists("prompt_templates")).isTrue();
         assertThat(tableExists("prompt_activations")).isTrue();
         assertThat(tableExists("admin_audit_logs")).isTrue();
+        assertThat(tableExists("o11_quiz_progress")).isTrue();
         assertThat(columnExists("quiz_sets", "available_on")).isTrue();
         assertThat(columnExists("quiz_sets", "retired_at")).isTrue();
         assertThat(columnExists("user_quiz_assignments", "study_date")).isTrue();

@@ -36,6 +36,9 @@ mybatis:
 app:
   version: ${APP_VERSION:dev}
   time-zone: Asia/Seoul
+  o11:
+    owner: ${O11_QUIZ_OWNER:}
+    html-path: ${O11_QUIZ_HTML_PATH:}
   content-inventory:
     active-window-days: ${CONTENT_INVENTORY_ACTIVE_WINDOW_DAYS:30}
     warning-threshold: ${CONTENT_INVENTORY_WARNING_THRESHOLD:14}
