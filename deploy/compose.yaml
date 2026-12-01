@@ -45,6 +45,9 @@ services:
       - ${APP_ENV_FILE:-.env}
     environment:
       JAVA_TOOL_OPTIONS: -Xms128m -Xmx320m -Xss256k -XX:+UseSerialGC
+      O11_QUIZ_HTML_PATH: /opt/tri-read/o11/quiz.html
+    volumes:
+      - ./private-o11:/opt/tri-read/o11:ro
     depends_on:
       db:
         condition: service_healthy

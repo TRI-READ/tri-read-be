@@ -8,6 +8,7 @@ build-*
 .locked-build-stale
 tmp
 backups
+deploy/private-o11
 *.dump
 *.dump.enc
 .env

@@ -15,6 +15,12 @@
         reverse_proxy app:8080
     }
 
+    @o11 path /o11 /o11/
+    handle @o11 {
+        rewrite * /api/o11
+        reverse_proxy app:8080
+    }
+
     handle /api/* {
         reverse_proxy app:8080
     }
