@@ -16,6 +16,9 @@ function replaceOnce(pattern, replacement) {
 }
 
 const sync = readFileSync(new URL("./o11-quiz-sync.js", import.meta.url), "utf8");
+// Preserve the original light appearance regardless of browser color preference.
+replaceOnce(/^@media\(prefers-color-scheme:dark\)\{\s*:root\{[^{}]*\}\s*\}\r?\n/gm, "");
+replaceOnce(/^:root\{/gm, ":root{color-scheme:only light;");
 replaceOnce(/<div class="wrap">/g, '<div class="wrap" inert>');
 replaceOnce(/<script>/g, "<script>\n(async () => {\n" + sync);
 replaceOnce(/^[ \t]*try\{let x=migrate\(JSON\.parse\(localStorage\.getItem\(KEY\).*$/gm, "");
