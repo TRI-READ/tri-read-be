@@ -4,14 +4,14 @@ const [source, target] = process.argv.slice(2);
 if (!source || !target) throw new Error("Usage: node scripts/prepare-o11-quiz.mjs SOURCE.html TARGET.html");
 
 let html = readFileSync(source, "utf8");
-if (!html.includes("<title>OutSystems O11 · Blueprint Quiz V8")
+if (!/<title>OutSystems O11 · Blueprint Quiz V[89]<\/title>/.test(html)
     || (html.match(/<script\b/g) || []).length !== 1) {
-  throw new Error("Expected the single-script O11 Blueprint Quiz V8 document.");
+  throw new Error("Expected a single-script O11 Blueprint Quiz V8 or V9 document.");
 }
 
 function replaceOnce(pattern, replacement) {
   const matches = [...html.matchAll(pattern)];
-  if (matches.length !== 1) throw new Error("Unexpected V8 structure: " + pattern);
+  if (matches.length !== 1) throw new Error("Unexpected O11 document structure: " + pattern);
   html = html.replace(pattern, () => replacement);
 }
 
