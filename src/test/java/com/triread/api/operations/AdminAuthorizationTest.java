@@ -4,6 +4,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.triread.api.audit.AdminAuditService;
@@ -38,6 +39,18 @@ class AdminAuthorizationTest {
     @Test
     void anonymousUserCannotOpenAdminApi() throws Exception {
         mockMvc.perform(get("/api/admin/operations/summary"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void anonymousO11PageRedirectsToLoginButProgressApiStillReturnsUnauthorized() throws Exception {
+        for (String path : new String[] {"/api/o11", "/api/o11/"}) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().isFound())
+                    .andExpect(redirectedUrl("/quiz/?next=o11"));
+        }
+        mockMvc.perform(get("/api/o11/progress"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }

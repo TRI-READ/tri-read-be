@@ -47,6 +47,14 @@ public class SecurityConfig {
                 )
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, authException) -> {
+                            String path = request.getRequestURI().substring(request.getContextPath().length());
+                            if ("GET".equals(request.getMethod())
+                                    && ("/api/o11".equals(path) || "/api/o11/".equals(path))) {
+                                response.setStatus(HttpServletResponse.SC_FOUND);
+                                response.setHeader("Location", "/quiz/?next=o11");
+                                response.setHeader("Cache-Control", "no-store");
+                                return;
+                            }
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                             response.setContentType("application/json;charset=UTF-8");
                             response.getWriter().write(
