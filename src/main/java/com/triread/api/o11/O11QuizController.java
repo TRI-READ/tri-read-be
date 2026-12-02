@@ -7,7 +7,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -29,21 +32,25 @@ public class O11QuizController {
     private static final int MAX_BYTES = 2 * 1024 * 1024;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
-    private final String owner;
+    private final Set<String> allowedLogins;
     private final String htmlPath;
 
     public O11QuizController(JdbcTemplate jdbc, ObjectMapper json,
             @Value("${app.o11.owner:}") String owner,
+            @Value("${app.o11.allowed-logins:}") String additionalLogins,
             @Value("${app.o11.html-path:}") String htmlPath) {
         this.jdbc = jdbc;
         this.json = json;
-        this.owner = owner;
+        this.allowedLogins = Arrays.stream((owner + "," + additionalLogins).split(","))
+                .map(String::strip)
+                .filter(login -> !login.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
         this.htmlPath = htmlPath;
     }
 
     @GetMapping({"", "/"})
     public ResponseEntity<String> page(@AuthenticationPrincipal AuthPrincipal user) throws IOException {
-        requireOwner(user);
+        requireAllowedLogin(user);
         Path file = Path.of(htmlPath);
         if (!Files.isRegularFile(file)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "O11_PAGE_MISSING", "O11 page file is missing.");
@@ -60,7 +67,7 @@ public class O11QuizController {
 
     @GetMapping("/progress")
     public ResponseEntity<Progress> read(@AuthenticationPrincipal AuthPrincipal user) {
-        requireOwner(user);
+        requireAllowedLogin(user);
         var rows = jdbc.query("SELECT revision, progress::text FROM o11_quiz_progress WHERE user_id = ?",
                 (rs, index) -> new Progress(rs.getLong(1), json.readTree(rs.getString(2))), user.userId());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
@@ -71,7 +78,7 @@ public class O11QuizController {
     public ResponseEntity<Saved> save(@AuthenticationPrincipal AuthPrincipal user,
             @RequestHeader("X-Progress-Revision") long revision, HttpServletRequest request)
             throws IOException {
-        requireOwner(user);
+        requireAllowedLogin(user);
         byte[] bytes = request.getInputStream().readNBytes(MAX_BYTES + 1);
         if (bytes.length > MAX_BYTES) {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "O11_PROGRESS_TOO_LARGE",
@@ -115,8 +122,8 @@ public class O11QuizController {
         return new ApiException(HttpStatus.BAD_REQUEST, "O11_PROGRESS_INVALID", "Invalid O11 progress.");
     }
 
-    private void requireOwner(AuthPrincipal user) {
-        if (user == null || owner.isBlank() || htmlPath.isBlank() || !owner.equals(user.loginName())) {
+    private void requireAllowedLogin(AuthPrincipal user) {
+        if (user == null || htmlPath.isBlank() || !allowedLogins.contains(user.loginName())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "O11_NOT_AVAILABLE", "O11 quiz is unavailable.");
         }
     }
