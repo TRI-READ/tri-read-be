@@ -38,6 +38,7 @@ app:
   time-zone: Asia/Seoul
   o11:
     owner: ${O11_QUIZ_OWNER:}
+    allowed-logins: ${O11_QUIZ_ALLOWED_LOGINS:}
     html-path: ${O11_QUIZ_HTML_PATH:}
   content-inventory:
     active-window-days: ${CONTENT_INVENTORY_ACTIVE_WINDOW_DAYS:30}
