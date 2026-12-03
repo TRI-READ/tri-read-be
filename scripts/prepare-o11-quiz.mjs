@@ -4,9 +4,9 @@ const [source, target] = process.argv.slice(2);
 if (!source || !target) throw new Error("Usage: node scripts/prepare-o11-quiz.mjs SOURCE.html TARGET.html");
 
 let html = readFileSync(source, "utf8");
-if (!/<title>OutSystems O11 · Blueprint Quiz V(?:8|9|10)<\/title>/.test(html)
+if (!/<title>OutSystems O11 · Blueprint Quiz V(?:8|9|10|11)<\/title>/.test(html)
     || (html.match(/<script\b/g) || []).length !== 1) {
-  throw new Error("Expected a single-script O11 Blueprint Quiz V8, V9, or V10 document.");
+  throw new Error("Expected a single-script O11 Blueprint Quiz V8 through V11 document.");
 }
 
 function replaceOnce(pattern, replacement) {
