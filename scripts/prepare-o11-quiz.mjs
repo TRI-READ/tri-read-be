@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
-const [source, target] = process.argv.slice(2);
-if (!source || !target) throw new Error("Usage: node scripts/prepare-o11-quiz.mjs SOURCE.html TARGET.html");
+const [source, target, practiceSet] = process.argv.slice(2);
+if (!source || !target) {
+  throw new Error("Usage: node scripts/prepare-o11-quiz.mjs SOURCE.html TARGET.html [VER001.json]");
+}
 
 let html = readFileSync(source, "utf8");
 if (!/<title>OutSystems O11 · Blueprint Quiz V(?:8|9|10|11)<\/title>/.test(html)
@@ -16,6 +18,47 @@ function replaceOnce(pattern, replacement) {
 }
 
 const sync = readFileSync(new URL("./o11-quiz-sync.js", import.meta.url), "utf8");
+if (practiceSet) {
+  if (!html.includes("Blueprint Quiz V11</title>")) throw new Error("VER001 requires the V11 base.");
+  const { questions } = JSON.parse(readFileSync(practiceSet, "utf8").replace(/^\uFEFF/, ""));
+  if (!Array.isArray(questions) || questions.length !== 50) throw new Error("Expected 50 VER001 questions.");
+  const domains = new Set(["UI Design", "Logic", "Fetching Data", "Data Modeling",
+    "Reactive Apps", "Architecture & Security"]);
+  const practice = questions.map(({ id, domain, q, opts, a, exp, docs = [], img }, index) => {
+    if (id !== "VER-001-" + String(index + 1).padStart(2, "0") || !domains.has(domain)
+        || typeof q !== "string" || !Array.isArray(opts) || opts.length !== 4
+        || opts.some(option => typeof option !== "string") || !Number.isInteger(a) || a < 0 || a > 3
+        || typeof exp !== "string" || !Array.isArray(docs)
+        || docs.some(doc => !doc || typeof doc.title !== "string"
+          || typeof doc.url !== "string" || new URL(doc.url).protocol !== "https:")
+        || (img && !/^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/.test(img))) {
+      throw new Error("Invalid VER001 question at position " + (index + 1));
+    }
+    if (html.includes(JSON.stringify(id))) throw new Error("Question ID already exists: " + id);
+    return { id, domain, q, opts, a, exp, docs, img };
+  });
+  const encoded = JSON.stringify(practice).replaceAll("<", "\\u003c");
+  replaceOnce(/const \$=id=>/g, "const PRACTICE = " + encoded
+    + ";\nfor (const q of PRACTICE) MAP[q.id] = q.domain;\nconst $=id=>");
+  replaceOnce(/ALL=\[\.\.\.BANK,\.\.\.SAMPLE,\.\.\.EXTENDED,\.\.\.ACADEMY_NEW\]/g,
+    "ALL=[...BANK,...SAMPLE,...EXTENDED,...ACADEMY_NEW,...PRACTICE]");
+  replaceOnce(/'extended','academy','all','images','wrong'/g,
+    "'extended','academy','ver001','all','images','wrong'");
+  replaceOnce(/function intro\(\)\{let c=state\.config,p=selectPool\(c\)/g,
+    "function intro(){let c=state.config;if(c.pool==='ver001'){c.mode='random';c.count='all';c.domain='all'}let p=selectPool(c)");
+  replaceOnce(/c\.pool==='academy'\?ACADEMY:c\.pool==='images'/g,
+    "c.pool==='academy'?ACADEMY:c.pool==='ver001'?PRACTICE:c.pool==='images'");
+  html = html.replaceAll("['sample','academy']", "['sample','academy','ver001']");
+  replaceOnce(/\$\('count'\)\.disabled=c\.mode==='bp';/g,
+    "$('count').disabled=c.mode==='bp'||c.pool==='ver001';$('mode').disabled=c.pool==='ver001';");
+  replaceOnce(/academy:'Academy 기초 원본 20',all:'통합 460 \(중복 제외\)'/g,
+    "academy:'Academy 기초 원본 20',ver001:'실전 제작 VER001 · 50문항',all:'통합 510 (중복 제외)'");
+  replaceOnce(/통합 460문항/g, "실전 제작 50 추가 · 통합 510문항");
+  replaceOnce(/const questionLabel=id=>/g,
+    "const questionLabel=id=>typeof id==='string'&&id.startsWith('VER-001-')?'실전 제작 '+id:");
+  replaceOnce(/function figure\(q\)\{/g, "function figure(q){if(q.img&&typeof q.id==='string'&&q.id.startsWith('VER-001-'))"
+    + "return '<figure class=\"samplefig\"><img src=\"'+esc(q.img)+'\" alt=\"실전 제작 문항 참고 그림\"><figcaption>실전 제작 · 참고 그림</figcaption></figure>';");
+}
 // Preserve the original light appearance regardless of browser color preference.
 replaceOnce(/^@media\(prefers-color-scheme:dark\)\{\s*:root\{[^{}]*\}\s*\}\r?\n/gm, "");
 replaceOnce(/^:root\{/gm, ":root{color-scheme:only light;");
@@ -28,6 +71,8 @@ replaceOnce(/!state\.run\.done\)save\(\)\},1000\)/g, "!state.run.done)save(false
 replaceOnce(/^[ \t]*const REPORTED_WRONG=.*\r?\n[ \t]*function hydrateHistory\(\)\{.*$/gm,
   " function hydrateHistory(){state.detailSchema=1;state.reportSeeded=true;if(state.run?.done)archiveRun(state.run,'completed')}");
 replaceOnce(/자동 저장 · 이 브라우저/g, "자동 저장 · 내 계정");
+html = html.replace("모든 선택·채점·회차 기록은 이 브라우저에 자동 저장됩니다. 학습 기록에서 다시 확인할 수 있습니다. 다른 기기·파일 경로에는 자동 동기화되지 않습니다.",
+  "선택·채점·회차 기록은 로그인한 계정에 자동 저장됩니다. 같은 계정으로 다른 기기에서 이어서 학습할 수 있습니다.");
 replaceOnce(/\$\('history'\)\.onclick=\(\)=>\{tick\(\);save\(\);historyIndex=null;view='history';render\(\)\};hydrateHistory\(\);save\(\);render\(\);/g,
   `$('history').onclick=()=>{tick();save();historyIndex=null;view='history';render()};
 const existing = await loadProgress();
