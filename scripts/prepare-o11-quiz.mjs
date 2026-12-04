@@ -31,7 +31,7 @@ if (practiceSets.length) {
       ? JSON.parse(input.match(/^const Q=(\[.*\]);\r?$/m)?.[1] || "null")
       : JSON.parse(input).questions;
     if (!Array.isArray(questions) || questions.length !== 50) throw new Error("Expected 50 questions.");
-    const number = questions[0]?.id?.match(/^VER-(00[12])-01$/)?.[1];
+    const number = questions[0]?.id?.match(/^VER-(00[1-3])-01$/)?.[1];
     if (!number || pools.has("ver" + number)) throw new Error("Unexpected or duplicate practice set.");
     pools.set("ver" + number, "실전 제작 VER" + number + " · 50문항");
     return questions.map(({ id, domain, q, opts, a, exp, docs = [], img }, index) => {
