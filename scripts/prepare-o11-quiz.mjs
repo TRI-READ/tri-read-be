@@ -18,6 +18,7 @@ function replaceOnce(pattern, replacement) {
 }
 
 const sync = readFileSync(new URL("./o11-quiz-sync.js", import.meta.url), "utf8");
+const resultCopy = readFileSync(new URL("./o11-result-copy.js", import.meta.url), "utf8");
 if (practiceSets.length) {
   if (!html.includes("Blueprint Quiz V11</title>")) throw new Error("Practice sets require the V11 base.");
   const pools = new Map();
@@ -72,23 +73,21 @@ if (practiceSets.length) {
   replaceOnce(/function figure\(q\)\{/g, "function figure(q){if(q.img&&typeof q.id==='string'&&q.id.startsWith('VER-'))"
     + "return '<figure class=\"samplefig\"><img src=\"'+esc(q.img)+'\" alt=\"실전 제작 문항 참고 그림\"><figcaption>실전 제작 · 참고 그림</figcaption></figure>';");
 }
+replaceOnce(/<button id="copy" class="primary">결과 복사<\/button>/g, "");
 replaceOnce(/\$\('copy'\)\.onclick=async\(\)=>\{try\{await navigator\.clipboard\.writeText\(copy\);\$\('copy'\)\.textContent='복사됨'\}catch\(e\)\{prompt\('결과 복사',copy\)\}\}/g, [
-  "$('copy').onclick=async()=>{",
-  "  const selected = r.ids.map((id, index) => {",
-  "    const position = r.orders[id].indexOf(r.answers[id]);",
-  "    const choice = position < 0 ? '미응답' : String.fromCharCode(65 + position);",
-  "    return (index + 1) + '. [' + displayId(id) + '] ' + choice;",
-  "  });",
-  "  const text = copy + '\\n\\n내가 고른 답 (화면에 표시된 보기)\\n' + selected.join('\\n');",
-  "  try{await navigator.clipboard.writeText(text);$('copy').textContent='복사됨'}",
-  "  catch(e){prompt('결과 복사',text)}",
-  "}",
+  "const archived = state.history.find(h=>r.attemptId && h.attemptId===r.attemptId && h.status==='completed' && Array.isArray(h.items));",
+  "mountResultCopyButtons($('result'), archived || {",
+  "  mode:r.mode,pool:r.pool,count:r.count,score:sc,total:r.ids.length,elapsed:r.elapsed,",
+  "  stats:stats.map(s=>({domain:s.d,total:s.n,correct:s.c})),wrongIds:wrong,items:attemptDetails(r),",
+  "});",
 ].join("\n"));
+replaceOnce(/\$\('historyBack'\)\.onclick=/g, "mountResultCopyButtons(panel,h);$('historyBack').onclick=");
+replaceOnce(/x\.order\.map\(\(n,i\)=>/g, "(Array.isArray(x.order)?x.order:[]).map((n,i)=>");
 // Preserve the original light appearance regardless of browser color preference.
 replaceOnce(/^@media\(prefers-color-scheme:dark\)\{\s*:root\{[^{}]*\}\s*\}\r?\n/gm, "");
 replaceOnce(/^:root\{/gm, ":root{color-scheme:only light;");
 replaceOnce(/<div class="wrap">/g, '<div class="wrap" inert>');
-replaceOnce(/<script>/g, "<script>\n(async () => {\n" + sync);
+replaceOnce(/<script>/g, "<script>\n(async () => {\n" + sync + "\n" + resultCopy);
 replaceOnce(/^[ \t]*try\{let x=migrate\(JSON\.parse\(localStorage\.getItem\(KEY\).*$/gm, "");
 replaceOnce(/^[ \t]*function save\(\)\{.*$/gm, " function save(immediate = true) { queueProgress(state, immediate !== false); }");
 replaceOnce(/!state\.run\.done\)save\(\)\},1000\)/g, "!state.run.done)save(false)},1000)");
