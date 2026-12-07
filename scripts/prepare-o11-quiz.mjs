@@ -83,13 +83,21 @@ if (practiceSets.length) {
     replaceOnce(/state\.wrong\.length\+'개\)'/g, "selectPool({pool:'wrong',mode:'random',domain:'all'}).length+'개)'");
     replaceOnce(/byId\.get\(x\.id\)\?\.academyImage\?figure\(byId\.get\(x\.id\)\)/g,
       "(byId.get(x.id)?.academyImage||byId.get(x.id)?.img&&PRACTICE.some(q=>q.id===x.id))?figure(byId.get(x.id))");
+    replaceOnce(/state\.wrong\.includes\(q\.id\)\):ALL;/g,
+      "state.wrong.includes(q.id)):c.pool==='all'&&c.includePractice===false?ALL.filter(q=>!PRACTICE.some(p=>p.id===q.id)):ALL;");
+    replaceOnce(/<div class="notice \$\{def\.length\|\|short\?'warn':''\}">/g,
+      "${c.pool==='all'?'<div class=\"row\"><label><input id=\"includePractice\" type=\"checkbox\"> 실전 제작 문항 포함 (NEW VER001)</label></div>':''}"
+      + "<div class=\"notice ${def.length||short?'warn':''}\">");
+    replaceOnce(/\$\('start'\)\.onclick=start;/g,
+      "if($('includePractice')){$('includePractice').checked=c.includePractice!==false;"
+      + "$('includePractice').onchange=()=>{c.includePractice=$('includePractice').checked;save();intro()}}$('start').onclick=start;");
   }
   html = html.replaceAll("['sample','academy']", "['sample','academy'," + keys + "]");
   replaceOnce(/\$\('count'\)\.disabled=c\.mode==='bp';/g,
     "$('count').disabled=c.mode==='bp'||" + isPractice + ";$('mode').disabled=" + isPractice + ";");
   replaceOnce(/academy:'Academy 기초 원본 20',all:'통합 460 \(중복 제외\)'/g,
     "academy:'Academy 기초 원본 20',..." + labels(active)
-      + ",all:'통합 " + (460 + count) + " (중복 제외)'");
+      + (replacing ? ",all:'통합 (실전 제작 포함 선택)'" : ",all:'통합 " + (460 + count) + " (중복 제외)'"));
   replaceOnce(/통합 460문항/g, "실전 제작 " + count + " 추가 · 통합 " + (460 + count) + "문항");
   replaceOnce(/const questionLabel=id=>/g,
     "const questionLabel=id=>typeof id==='string'&&/^(VER-00[1-3]|NEW-01)-/.test(id)?'실전 제작 '+id:");
