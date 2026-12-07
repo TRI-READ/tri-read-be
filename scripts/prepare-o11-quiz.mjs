@@ -31,46 +31,69 @@ if (practiceSets.length) {
       ? JSON.parse(input.match(/^const Q=(\[.*\]);\r?$/m)?.[1] || "null")
       : JSON.parse(input).questions;
     if (!Array.isArray(questions) || questions.length !== 50) throw new Error("Expected 50 questions.");
-    const number = questions[0]?.id?.match(/^VER-(00[1-3])-01$/)?.[1];
-    if (!number || pools.has("ver" + number)) throw new Error("Unexpected or duplicate practice set.");
-    pools.set("ver" + number, "실전 제작 VER" + number + " · 50문항");
+    const prefix = questions[0]?.id?.match(/^(VER-00[1-3]|NEW-01)-01$/)?.[1];
+    if (!prefix) throw new Error("Unexpected practice set.");
+    const key = prefix === "NEW-01" ? "newver001" : "ver" + prefix.slice(4);
+    if (pools.has(key)) throw new Error("Duplicate practice set.");
+    pools.set(key, prefix);
     return questions.map(({ id, domain, q, opts, a, exp, docs = [], img }, index) => {
-      if (id !== "VER-" + number + "-" + String(index + 1).padStart(2, "0") || !domains.has(domain)
+      if (id !== prefix + "-" + String(index + 1).padStart(2, "0") || !domains.has(domain)
           || typeof q !== "string" || !Array.isArray(opts) || opts.length !== 4
           || opts.some(option => typeof option !== "string") || !Number.isInteger(a) || a < 0 || a > 3
           || typeof exp !== "string" || !Array.isArray(docs)
           || docs.some(doc => !doc || typeof doc.title !== "string"
             || typeof doc.url !== "string" || new URL(doc.url).protocol !== "https:")
           || (img && !/^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/.test(img))) {
-        throw new Error("Invalid VER" + number + " question at position " + (index + 1));
+        throw new Error("Invalid " + prefix + " question at position " + (index + 1));
       }
       if (html.includes(JSON.stringify(id))) throw new Error("Question ID already exists: " + id);
       return { id, domain, q, opts, a, exp, docs, img };
     });
   });
-  const keys = [...pools.keys()].map(key => "'" + key + "'").join(",");
+  const replacing = pools.has("newver001");
+  if (replacing && pools.size !== 4) {
+    throw new Error("NEW VER001 requires the three legacy sets to restore saved attempts.");
+  }
+  const active = replacing ? new Map([["newver001", "NEW-01"]]) : pools;
+  const keys = [...active.keys()].map(key => "'" + key + "'").join(",");
   const isPractice = "[" + keys + "].includes(c.pool)";
+  const label = prefix => prefix === "NEW-01" ? "실전 제작 NEW VER001 · 50문항"
+    : "실전 제작 VER" + prefix.slice(4) + " · 50문항";
+  const labels = map => JSON.stringify(Object.fromEntries([...map].map(([key, prefix]) => [key, label(prefix)])));
+  const count = active.size * 50;
   const encoded = JSON.stringify(practice).replaceAll("<", "\\u003c");
   replaceOnce(/const \$=id=>/g, "const PRACTICE = " + encoded
-    + ";\nfor (const q of PRACTICE) MAP[q.id] = q.domain;\nconst $=id=>");
+    + ";\nconst PRACTICE_POOLS = " + JSON.stringify(Object.fromEntries(active))
+    + ";\nconst PRACTICE_LABELS = " + labels(pools)
+    + ";\nconst ACTIVE_PRACTICE = PRACTICE.filter(q => Object.values(PRACTICE_POOLS).includes(q.id.slice(0, -3)));"
+    + "\nfor (const q of PRACTICE) MAP[q.id] = q.domain;\nconst $=id=>");
   replaceOnce(/ALL=\[\.\.\.BANK,\.\.\.SAMPLE,\.\.\.EXTENDED,\.\.\.ACADEMY_NEW\]/g,
-    "ALL=[...BANK,...SAMPLE,...EXTENDED,...ACADEMY_NEW,...PRACTICE]");
+    "ALL=[...BANK,...SAMPLE,...EXTENDED,...ACADEMY_NEW,...ACTIVE_PRACTICE]");
+  replaceOnce(/new Map\(\[\.\.\.ALL,\.\.\.ACADEMY,\.\.\.RETIRED\]/g,
+    "new Map([...ALL,...ACADEMY,...RETIRED,...PRACTICE]");
+  replaceOnce(/POOL_NAMES\[p\]\|\|p/g, "POOL_NAMES[p]||PRACTICE_LABELS[p]||p");
   replaceOnce(/'extended','academy','all','images','wrong'/g,
     "'extended','academy'," + keys + ",'all','images','wrong'");
   replaceOnce(/function intro\(\)\{let c=state\.config,p=selectPool\(c\)/g,
     "function intro(){let c=state.config;if(" + isPractice + "){c.mode='random';c.count='all';c.domain='all'}let p=selectPool(c)");
   replaceOnce(/c\.pool==='academy'\?ACADEMY:c\.pool==='images'/g,
-    "c.pool==='academy'?ACADEMY:" + isPractice + "?PRACTICE.filter(q=>q.id.startsWith('VER-'+c.pool.slice(3)+'-')):c.pool==='images'");
+    "c.pool==='academy'?ACADEMY:" + isPractice + "?ACTIVE_PRACTICE.filter(q=>q.id.slice(0,-3)===PRACTICE_POOLS[c.pool]):c.pool==='images'");
+  if (replacing) {
+    // Keep old question IDs resolvable without offering them in any fresh attempt.
+    replaceOnce(/state\.wrong\.length\+'개\)'/g, "selectPool({pool:'wrong',mode:'random',domain:'all'}).length+'개)'");
+    replaceOnce(/byId\.get\(x\.id\)\?\.academyImage\?figure\(byId\.get\(x\.id\)\)/g,
+      "(byId.get(x.id)?.academyImage||byId.get(x.id)?.img&&PRACTICE.some(q=>q.id===x.id))?figure(byId.get(x.id))");
+  }
   html = html.replaceAll("['sample','academy']", "['sample','academy'," + keys + "]");
   replaceOnce(/\$\('count'\)\.disabled=c\.mode==='bp';/g,
     "$('count').disabled=c.mode==='bp'||" + isPractice + ";$('mode').disabled=" + isPractice + ";");
   replaceOnce(/academy:'Academy 기초 원본 20',all:'통합 460 \(중복 제외\)'/g,
-    "academy:'Academy 기초 원본 20'," + [...pools].map(([key,label]) => key + ":" + JSON.stringify(label)).join(",")
-      + ",all:'통합 " + (460 + practice.length) + " (중복 제외)'");
-  replaceOnce(/통합 460문항/g, "실전 제작 " + practice.length + " 추가 · 통합 " + (460 + practice.length) + "문항");
+    "academy:'Academy 기초 원본 20',..." + labels(active)
+      + ",all:'통합 " + (460 + count) + " (중복 제외)'");
+  replaceOnce(/통합 460문항/g, "실전 제작 " + count + " 추가 · 통합 " + (460 + count) + "문항");
   replaceOnce(/const questionLabel=id=>/g,
-    "const questionLabel=id=>typeof id==='string'&&id.startsWith('VER-')?'실전 제작 '+id:");
-  replaceOnce(/function figure\(q\)\{/g, "function figure(q){if(q.img&&typeof q.id==='string'&&q.id.startsWith('VER-'))"
+    "const questionLabel=id=>typeof id==='string'&&/^(VER-00[1-3]|NEW-01)-/.test(id)?'실전 제작 '+id:");
+  replaceOnce(/function figure\(q\)\{/g, "function figure(q){if(q.img&&typeof q.id==='string'&&/^(VER-00[1-3]|NEW-01)-/.test(q.id))"
     + "return '<figure class=\"samplefig\"><img src=\"'+esc(q.img)+'\" alt=\"실전 제작 문항 참고 그림\"><figcaption>실전 제작 · 참고 그림</figcaption></figure>';");
 }
 replaceOnce(/<button id="copy" class="primary">결과 복사<\/button>/g, "");
