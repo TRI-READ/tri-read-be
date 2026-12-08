@@ -105,6 +105,13 @@ if (practiceSets.length) {
   replaceOnce(/function figure\(q\)\{/g, "function figure(q){if(q.img&&typeof q.id==='string'&&/^(VER-00[1-3]|NEW-0[12])-/.test(q.id))"
     + "return '<figure class=\"samplefig\"><img src=\"'+esc(q.img)+'\" alt=\"실전 제작 문항 참고 그림\"><figcaption>실전 제작 · 참고 그림</figcaption></figure>';");
 }
+// Allow question shuffling in every pool; option shuffling keeps its existing scope.
+replaceOnce(/const off=k==='shuffle'\?\(\['sample','academy'(?:,'(?:new)?ver00[1-3]')*\]\.includes\(c\.pool\)&&c\.mode==='random'\):/g,
+  "const off=k==='shuffle'?false:");
+replaceOnce(/c\.shuffle&&!\['sample','academy'(?:,'(?:new)?ver00[1-3]')*\]\.includes\(c\.pool\)\?shuffle\(p\):p/g,
+  "c.shuffle?shuffle(p):p");
+replaceOnce(/공식 샘플 및 Academy 일반 학습은 원문 순서와 보기 순서를 유지합니다\./g,
+  "공식 샘플 및 Academy는 보기 순서를 유지합니다. 문항 랜덤을 끄면 원문 순서로 출제합니다.");
 replaceOnce(/<button id="copy" class="primary">결과 복사<\/button>/g, "");
 replaceOnce(/\$\('copy'\)\.onclick=async\(\)=>\{try\{await navigator\.clipboard\.writeText\(copy\);\$\('copy'\)\.textContent='복사됨'\}catch\(e\)\{prompt\('결과 복사',copy\)\}\}/g, [
   "const archived = state.history.find(h=>r.attemptId && h.attemptId===r.attemptId && h.status==='completed' && Array.isArray(h.items));",
