@@ -31,9 +31,9 @@ if (practiceSets.length) {
       ? JSON.parse(input.match(/^const Q=(\[.*\]);\r?$/m)?.[1] || "null")
       : JSON.parse(input).questions;
     if (!Array.isArray(questions) || questions.length !== 50) throw new Error("Expected 50 questions.");
-    const prefix = questions[0]?.id?.match(/^(VER-00[1-3]|NEW-01)-01$/)?.[1];
+    const prefix = questions[0]?.id?.match(/^(VER-00[1-3]|NEW-0[12])-01$/)?.[1];
     if (!prefix) throw new Error("Unexpected practice set.");
-    const key = prefix === "NEW-01" ? "newver001" : "ver" + prefix.slice(4);
+    const key = prefix.startsWith("NEW-") ? "newver0" + prefix.slice(4) : "ver" + prefix.slice(4);
     if (pools.has(key)) throw new Error("Duplicate practice set.");
     pools.set(key, prefix);
     return questions.map(({ id, domain, q, opts, a, exp, docs = [], img }, index) => {
@@ -50,14 +50,15 @@ if (practiceSets.length) {
       return { id, domain, q, opts, a, exp, docs, img };
     });
   });
-  const replacing = pools.has("newver001");
-  if (replacing && pools.size !== 4) {
-    throw new Error("NEW VER001 requires the three legacy sets to restore saved attempts.");
+  const newPools = [...pools].filter(([key]) => key.startsWith("newver"));
+  const replacing = newPools.length > 0;
+  if (replacing && !["ver001", "ver002", "ver003", "newver001"].every(key => pools.has(key))) {
+    throw new Error("NEW practice sets require NEW VER001 and the three legacy sets to restore saved attempts.");
   }
-  const active = replacing ? new Map([["newver001", "NEW-01"]]) : pools;
+  const active = replacing ? new Map(newPools.sort(([a], [b]) => a.localeCompare(b))) : pools;
   const keys = [...active.keys()].map(key => "'" + key + "'").join(",");
   const isPractice = "[" + keys + "].includes(c.pool)";
-  const label = prefix => prefix === "NEW-01" ? "실전 제작 NEW VER001 · 50문항"
+  const label = prefix => prefix.startsWith("NEW-") ? "실전 제작 NEW VER0" + prefix.slice(4) + " · 50문항"
     : "실전 제작 VER" + prefix.slice(4) + " · 50문항";
   const labels = map => JSON.stringify(Object.fromEntries([...map].map(([key, prefix]) => [key, label(prefix)])));
   const count = active.size * 50;
@@ -86,7 +87,7 @@ if (practiceSets.length) {
     replaceOnce(/state\.wrong\.includes\(q\.id\)\):ALL;/g,
       "state.wrong.includes(q.id)):c.pool==='all'&&c.includePractice===false?ALL.filter(q=>!PRACTICE.some(p=>p.id===q.id)):ALL;");
     replaceOnce(/<div class="notice \$\{def\.length\|\|short\?'warn':''\}">/g,
-      "${c.pool==='all'?'<div class=\"row\"><label><input id=\"includePractice\" type=\"checkbox\"> 실전 제작 문항 포함 (NEW VER001)</label></div>':''}"
+      "${c.pool==='all'?'<div class=\"row\"><label><input id=\"includePractice\" type=\"checkbox\"> 실전 제작 문항 포함 (" + count + "문항)</label></div>':''}"
       + "<div class=\"notice ${def.length||short?'warn':''}\">");
     replaceOnce(/\$\('start'\)\.onclick=start;/g,
       "if($('includePractice')){$('includePractice').checked=c.includePractice!==false;"
@@ -100,8 +101,8 @@ if (practiceSets.length) {
       + (replacing ? ",all:'통합 (실전 제작 포함 선택)'" : ",all:'통합 " + (460 + count) + " (중복 제외)'"));
   replaceOnce(/통합 460문항/g, "실전 제작 " + count + " 추가 · 통합 " + (460 + count) + "문항");
   replaceOnce(/const questionLabel=id=>/g,
-    "const questionLabel=id=>typeof id==='string'&&/^(VER-00[1-3]|NEW-01)-/.test(id)?'실전 제작 '+id:");
-  replaceOnce(/function figure\(q\)\{/g, "function figure(q){if(q.img&&typeof q.id==='string'&&/^(VER-00[1-3]|NEW-01)-/.test(q.id))"
+    "const questionLabel=id=>typeof id==='string'&&/^(VER-00[1-3]|NEW-0[12])-/.test(id)?'실전 제작 '+id:");
+  replaceOnce(/function figure\(q\)\{/g, "function figure(q){if(q.img&&typeof q.id==='string'&&/^(VER-00[1-3]|NEW-0[12])-/.test(q.id))"
     + "return '<figure class=\"samplefig\"><img src=\"'+esc(q.img)+'\" alt=\"실전 제작 문항 참고 그림\"><figcaption>실전 제작 · 참고 그림</figcaption></figure>';");
 }
 replaceOnce(/<button id="copy" class="primary">결과 복사<\/button>/g, "");
