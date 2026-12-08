@@ -31,7 +31,7 @@ if (practiceSets.length) {
       ? JSON.parse(input.match(/^const Q=(\[.*\]);\r?$/m)?.[1] || "null")
       : JSON.parse(input).questions;
     if (!Array.isArray(questions) || questions.length !== 50) throw new Error("Expected 50 questions.");
-    const prefix = questions[0]?.id?.match(/^(VER-00[1-3]|NEW-0[12])-01$/)?.[1];
+    const prefix = questions[0]?.id?.match(/^(VER-00[1-3]|NEW-0[1-3])-01$/)?.[1];
     if (!prefix) throw new Error("Unexpected practice set.");
     const key = prefix.startsWith("NEW-") ? "newver0" + prefix.slice(4) : "ver" + prefix.slice(4);
     if (pools.has(key)) throw new Error("Duplicate practice set.");
@@ -54,6 +54,9 @@ if (practiceSets.length) {
   const replacing = newPools.length > 0;
   if (replacing && !["ver001", "ver002", "ver003", "newver001"].every(key => pools.has(key))) {
     throw new Error("NEW practice sets require NEW VER001 and the three legacy sets to restore saved attempts.");
+  }
+  if (pools.has("newver003") && !pools.has("newver002")) {
+    throw new Error("NEW VER003 also requires NEW VER002 to restore saved attempts.");
   }
   const active = replacing ? new Map(newPools.sort(([a], [b]) => a.localeCompare(b))) : pools;
   const keys = [...active.keys()].map(key => "'" + key + "'").join(",");
@@ -101,8 +104,8 @@ if (practiceSets.length) {
       + (replacing ? ",all:'통합 (실전 제작 포함 선택)'" : ",all:'통합 " + (460 + count) + " (중복 제외)'"));
   replaceOnce(/통합 460문항/g, "실전 제작 " + count + " 추가 · 통합 " + (460 + count) + "문항");
   replaceOnce(/const questionLabel=id=>/g,
-    "const questionLabel=id=>typeof id==='string'&&/^(VER-00[1-3]|NEW-0[12])-/.test(id)?'실전 제작 '+id:");
-  replaceOnce(/function figure\(q\)\{/g, "function figure(q){if(q.img&&typeof q.id==='string'&&/^(VER-00[1-3]|NEW-0[12])-/.test(q.id))"
+    "const questionLabel=id=>typeof id==='string'&&/^(VER-00[1-3]|NEW-0[1-3])-/.test(id)?'실전 제작 '+id:");
+  replaceOnce(/function figure\(q\)\{/g, "function figure(q){if(q.img&&typeof q.id==='string'&&/^(VER-00[1-3]|NEW-0[1-3])-/.test(q.id))"
     + "return '<figure class=\"samplefig\"><img src=\"'+esc(q.img)+'\" alt=\"실전 제작 문항 참고 그림\"><figcaption>실전 제작 · 참고 그림</figcaption></figure>';");
 }
 // Both shuffles are independent. Store each order when the attempt starts.
